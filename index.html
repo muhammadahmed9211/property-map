@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Market Map</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f9fafb;
+            padding: 20px;
+        }
+
+        #propertyMapContainer {
+            position: relative;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        #map {
+            height: 600px;
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .control-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            width: 100%;
+        }
+
+        .header-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-section h2 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            color: #1f2937;
+        }
+
+        .header-section p {
+            margin: 5px 0 0 0;
+            font-size: 14px;
+            color: #6b7280;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .control-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .control-input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+            min-width: 200px;
+        }
+
+        #marketSelect {
+            min-height: 100px;
+            max-height: 150px;
+        }
+
+        .selected-markets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+            max-width: 400px;
+        }
+
+        .market-tag {
+            background: #007cff;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .market-tag-remove {
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        .market-tag-remove:hover {
+            color: #ffcccc;
+        }
+
+        .unit-selector {
+            display: flex;
+            gap: 10px;
+        }
+
+        .unit-button {
+            padding: 8px 16px;
+            border: 2px solid #ddd;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .unit-button.active {
+            background: #007cff;
+            color: white;
+            border-color: #007cff;
+        }
+
+        .unit-button:hover {
+            border-color: #007cff;
+        }
+
+        .load-button, .export-button {
+            padding: 10px 20px;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .load-button {
+            background: #007cff;
+        }
+
+        .load-button:hover {
+            background: #0056cc;
+        }
+
+        .export-button {
+            background: #10b981;
+        }
+
+        .export-button:hover {
+            background: #059669;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #007cff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            min-width: 180px;
+        }
+
+        .legend h4 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            margin-right: 10px;
+            border: 2px solid #fff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .marker-cluster-small {
+            background-color: rgba(181, 226, 140, 0.6);
+        }
+
+        .marker-cluster-small div {
+            background-color: rgba(110, 204, 57, 0.6);
+        }
+
+        .marker-cluster-medium {
+            background-color: rgba(241, 211, 87, 0.6);
+        }
+
+        .marker-cluster-medium div {
+            background-color: rgba(240, 194, 12, 0.6);
+        }
+
+        .marker-cluster-large {
+            background-color: rgba(253, 156, 115, 0.6);
+        }
+
+        .marker-cluster-large div {
+            background-color: rgba(241, 128, 23, 0.6);
+        }
+
+        .marker-cluster {
+            background-clip: padding-box;
+            border-radius: 20px;
+        }
+
+        .marker-cluster div {
+            width: 30px;
+            height: 30px;
+            margin-left: 5px;
+            margin-top: 5px;
+            text-align: center;
+            border-radius: 15px;
+            font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
+            font-weight: bold;
+        }
+
+        .marker-cluster span {
+            line-height: 30px;
+        }
+
+        .property-marker {
+            background: white;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+        }
+
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+        }
+
+        .leaflet-popup-content {
+            margin: 0;
+            width: 380px !important;
+        }
+
+        .popup-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 15px;
+            color: #1f2937;
+            line-height: 1.4;
+        }
+
+        .popup-image {
+            width: calc(100% - 30px);
+            height: 200px;
+            object-fit: cover;
+            margin: 0 15px 15px;
+            border-radius: 8px;
+        }
+
+        .popup-stats {
+            padding: 0 15px 15px;
+        }
+
+        .popup-stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .stat-item {
+            font-size: 13px;
+            color: #4b5563;
+            padding: 6px;
+            background: #f9fafb;
+            border-radius: 6px;
+        }
+
+        .stat-label {
+            font-weight: 600;
+            color: #1f2937;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .stat-value {
+            color: #6b7280;
+        }
+
+        .popup-link {
+            display: inline-block;
+            width: 100%;
+            padding: 10px;
+            background: #007cff;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .info-box {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            font-size: 13px;
+        }
+
+        .info-box strong {
+            color: #007cff;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div id="propertyMapContainer">
+        <!-- Header Section -->
+        <div class="header-section">
+            <div>
+                <h2>Property Market Explorer</h2>
+                <p>Search and analyze properties across multiple markets</p>
+            </div>
+            <button id="exportButton" class="export-button">📊 Export Data</button>
+        </div>
+
+        <div id="loadingOverlay" class="loading-overlay">
+            <div style="text-align: center; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
+                <div class="spinner"></div>
+                <p id="loadingProgress" style="margin-top: 15px; color: #333;">Loading...</p>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="control-group">
+                <label>Markets (hold Ctrl/Cmd to select multiple):</label>
+                <select id="marketSelect" class="control-input" multiple>
+                    <option value="">Loading markets...</option>
+                </select>
+                <div id="selectedMarkets" class="selected-markets"></div>
+            </div>
+            
+            <div class="control-group">
+                <label>Distance Unit:</label>
+                <div class="unit-selector">
+                    <button id="kmButton" class="unit-button active">Kilometers</button>
+                    <button id="miButton" class="unit-button">Miles</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>Radius:</label>
+                <input type="number" id="radiusInput" class="control-input" value="50" min="1" max="500" style="min-width: 120px;">
+                <span id="radiusUnit" style="font-size: 12px; color: #666;">km</span>
+            </div>
+            
+            <button id="loadButton" class="load-button">Load Properties</button>
+        </div>
+
+        <div style="position: relative;">
+            <div id="infoBox" class="info-box" style="display: none;">
+                <div>Markets: <strong id="marketCount">0</strong></div>
+                <div>Properties: <strong id="listingCount">0</strong></div>
+                <div style="margin-top: 5px; color: #6b7280;">within <span id="radiusDisplay">0</span> <span id="radiusUnitDisplay">km</span> radius</div>
+            </div>
+
+            <div id="map"></div>
+
+            <div id="legend" class="legend" style="display: none;">
+                <h4>Revenue (Last 12 Months)</h4>
+                <div id="legendContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <script>
+    (function() {
+        'use strict';
+        
+        console.log('🚀 Property Market Map Starting...');
+        
+        // Wait for Leaflet to load
+        function waitForLeaflet() {
+            return new Promise((resolve) => {
+                if (typeof L !== 'undefined') {
+                    console.log('✅ Leaflet is ready');
+                    resolve();
+                } else {
+                    console.log('⏳ Waiting for Leaflet...');
+                    setTimeout(() => waitForLeaflet().then(resolve), 100);
+                }
+            });
+        }
+        
+        const SUPABASE_CONFIG = {
+            URL: "https://wakjlzapacqqjtyaykvp.supabase.co",
+            ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indha2psemFwYWNxcWp0eWF5a3ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYyOTI1OTAsImV4cCI6MjA3MTg2ODU5MH0.pLSjLdJjefqzIGPbPTfmXorabBzGdVKmZEDqInCBu7s"
+        };
+
+        const KM_TO_MILES = 0.621371;
+        const MILES_TO_KM = 1.60934;
+        const MARKET_COLORS = ['#007cff', '#10b981', '#f97316', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f59e0b'];
+
+        let map = null;
+        let markersCluster = null;
+        let radiusCircles = [];
+        let marketCenterMarkers = [];
+        let allListings = [];
+        let revenueBuckets = [];
+        let selectedMarkets = [];
+        let currentRadius = 50;
+        let currentUnit = 'km';
+        let allMarketsData = [];
+
+        const COLORS = ['#10b981', '#84cc16', '#fbbf24', '#f97316', '#ef4444'];
+
+        async function init() {
+            console.log('🔄 Initializing...');
+            
+            // Wait for Leaflet to be ready
+            await waitForLeaflet();
+            
+            hideLoading();
+            initMap();
+            loadMarkets();
+            setupEventListeners();
+            console.log('✅ Ready!');
+        }
+
+        function initMap() {
+            console.log('🗺️ Creating map...');
+            map = L.map('map').setView([39.8283, -98.5795], 4);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap',
+                maxZoom: 18
+            }).addTo(map);
+            
+            markersCluster = L.markerClusterGroup({
+                chunkedLoading: true,
+                maxClusterRadius: 50,
+                spiderfyOnMaxZoom: true,
+                showCoverageOnHover: false,
+                zoomToBoundsOnClick: true
+            });
+            map.addLayer(markersCluster);
+            
+            console.log('✅ Map created');
+        }
+
+        async function loadMarkets() {
+            try {
+                console.log('🔍 Starting to load markets...');
+                showLoading('Loading markets...');
+                
+                const marketsUrl = `${SUPABASE_CONFIG.URL}/rest/v1/markets?select=uuid,title,lat,lng&order=title.asc`;
+                console.log('📍 Fetching markets from:', marketsUrl);
+                
+                const marketsResponse = await fetch(marketsUrl, {
+                    headers: {
+                        'apikey': SUPABASE_CONFIG.ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.ANON_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!marketsResponse.ok) {
+                    const errorText = await marketsResponse.text();
+                    console.error('❌ Error response:', errorText);
+                    throw new Error(`HTTP ${marketsResponse.status}: ${errorText}`);
+                }
+                
+                allMarketsData = await marketsResponse.json();
+                console.log(`✅ Loaded ${allMarketsData.length} markets`);
+                
+                const select = document.getElementById('marketSelect');
+                if (!select) {
+                    console.error('❌ marketSelect element not found!');
+                    return;
+                }
+                
+                select.innerHTML = '';
+                
+                if (allMarketsData.length === 0) {
+                    select.innerHTML = '<option value="">No markets available</option>';
+                    console.warn('⚠️ No markets returned from API');
+                } else {
+                    allMarketsData.forEach(m => {
+                        const opt = document.createElement('option');
+                        opt.value = m.uuid;
+                        const displayText = `${m.title || 'Unnamed Market'} - ${m.uuid}`;
+                        opt.textContent = displayText;
+                        opt.dataset.lat = m.lat || '';
+                        opt.dataset.lng = m.lng || '';
+                        opt.dataset.title = m.title || m.uuid;
+                        select.appendChild(opt);
+                    });
+                    console.log('✅ Market options added to dropdown');
+                }
+                
+                hideLoading();
+                
+            } catch (error) {
+                console.error('❌ Markets failed:', error);
+                alert('Failed to load markets: ' + error.message);
+                hideLoading();
+                
+                const select = document.getElementById('marketSelect');
+                if (select) {
+                    select.innerHTML = '<option value="">Error loading markets</option>';
+                }
+            }
+        }
+
+        function setupEventListeners() {
+            const select = document.getElementById('marketSelect');
+            select.addEventListener('change', function() {
+                updateSelectedMarkets();
+            });
+
+            document.getElementById('kmButton').addEventListener('click', function() {
+                setUnit('km');
+            });
+
+            document.getElementById('miButton').addEventListener('click', function() {
+                setUnit('mi');
+            });
+
+            document.getElementById('loadButton').addEventListener('click', async () => {
+                if (selectedMarkets.length === 0) {
+                    alert('Please select at least one market');
+                    return;
+                }
+                
+                const radius = parseFloat(document.getElementById('radiusInput').value);
+                if (!radius || radius < 1) {
+                    alert('Please enter a valid radius');
+                    return;
+                }
+                
+                currentRadius = radius;
+                await fetchAndRender();
+            });
+
+            document.getElementById('exportButton').addEventListener('click', function() {
+                if (allListings.length === 0) {
+                    alert('No data to export. Please load properties first.');
+                    return;
+                }
+                
+                const headers = ['Title', 'City', 'State', 'Market', 'Distance', 'Revenue', 'ADR', 'Occupancy', 'Bedrooms', 'Bathrooms'];
+                const csvContent = [
+                    headers.join(','),
+                    ...allListings.map(l => [
+                        `"${l.title}"`,
+                        l.city || '',
+                        l.state || '',
+                        l.marketName || '',
+                        l.distance.toFixed(2),
+                        l.revenue || 0,
+                        l.adr || 0,
+                        l.occupancy ? (l.occupancy * 100).toFixed(1) : 0,
+                        l.bedrooms || '',
+                        l.bathrooms || ''
+                    ].join(','))
+                ].join('\n');
+                
+                const blob = new Blob([csvContent], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `properties-export-${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                
+                console.log('✅ Exported', allListings.length, 'properties');
+            });
+        }
+
+        function updateSelectedMarkets() {
+            const select = document.getElementById('marketSelect');
+            const selectedOptions = Array.from(select.selectedOptions);
+            
+            selectedMarkets = selectedOptions.map(opt => ({
+                uuid: opt.value,
+                title: opt.dataset.title,
+                lat: parseFloat(opt.dataset.lat),
+                lng: parseFloat(opt.dataset.lng)
+            })).filter(m => m.lat && m.lng);
+
+            const container = document.getElementById('selectedMarkets');
+            container.innerHTML = '';
+            
+            selectedMarkets.forEach((market, idx) => {
+                const tag = document.createElement('div');
+                tag.className = 'market-tag';
+                tag.style.background = MARKET_COLORS[idx % MARKET_COLORS.length];
+                tag.innerHTML = `
+                    ${market.title}
+                    <span class="market-tag-remove" data-uuid="${market.uuid}">×</span>
+                `;
+                container.appendChild(tag);
+            });
+
+            container.querySelectorAll('.market-tag-remove').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const uuid = this.dataset.uuid;
+                    const select = document.getElementById('marketSelect');
+                    Array.from(select.options).forEach(opt => {
+                        if (opt.value === uuid) {
+                            opt.selected = false;
+                        }
+                    });
+                    updateSelectedMarkets();
+                });
+            });
+
+            console.log(`✅ Selected ${selectedMarkets.length} markets`);
+        }
+
+        function setUnit(unit) {
+            currentUnit = unit;
+            document.getElementById('kmButton').classList.toggle('active', unit === 'km');
+            document.getElementById('miButton').classList.toggle('active', unit === 'mi');
+            document.getElementById('radiusUnit').textContent = unit;
+            console.log(`✅ Unit set to ${unit}`);
+        }
+
+        function getRadiusInKm() {
+            if (currentUnit === 'mi') {
+                return currentRadius * MILES_TO_KM;
+            }
+            return currentRadius;
+        }
+
+        async function fetchAndRender() {
+            try {
+                showLoading('Fetching listings from all markets...');
+                
+                markersCluster.clearLayers();
+                radiusCircles.forEach(circle => map.removeLayer(circle));
+                marketCenterMarkers.forEach(marker => map.removeLayer(marker));
+                radiusCircles = [];
+                marketCenterMarkers = [];
+                allListings = [];
+
+                const radiusKm = getRadiusInKm();
+                const seenListingIds = new Set();
+                
+                showLoading('Fetching all listings...');
+                const marketUuids = selectedMarkets.map(m => m.uuid).join(',');
+                
+                const response = await fetch(`${SUPABASE_CONFIG.URL}/rest/v1/listings?market_uuid=in.(${marketUuids})&select=*&order=last_12_months_revenue.desc.nullslast`, {
+                    headers: {
+                        'apikey': SUPABASE_CONFIG.ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_CONFIG.ANON_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                
+                const allData = await response.json();
+                console.log(`✅ Fetched ${allData.length} total listings from all markets`);
+                
+                showLoading('Filtering by radius for each market...');
+                
+                allData.forEach(listing => {
+                    if (!listing.latitude || !listing.longitude) return;
+                    
+                    let closestMarket = null;
+                    let minDistance = Infinity;
+                    let marketColor = null;
+                    
+                    selectedMarkets.forEach((market, idx) => {
+                        const distance = calculateDistance(
+                            market.lat, market.lng,
+                            listing.latitude, listing.longitude
+                        );
+                        
+                        if (distance < minDistance) {
+                            minDistance = distance;
+                            closestMarket = market;
+                            marketColor = MARKET_COLORS[idx % MARKET_COLORS.length];
+                        }
+                    });
+                    
+                    if (minDistance <= radiusKm && !seenListingIds.has(listing.id)) {
+                        seenListingIds.add(listing.id);
+                        
+                        const enrichedListing = {
+                            ...listing,
+                            distance: minDistance,
+                            marketName: closestMarket.title,
+                            marketUuid: closestMarket.uuid,
+                            marketColor: marketColor
+                        };
+                        
+                        allListings.push(normalizeListing(enrichedListing));
+                    }
+                });
+                
+                console.log(`✅ Total: ${allListings.length} unique properties within ${currentRadius} ${currentUnit} of selected markets`);
+                
+                if (allListings.length === 0) {
+                    alert(`No properties found within ${currentRadius} ${currentUnit} radius of any selected market`);
+                    hideLoading();
+                    document.getElementById('infoBox').style.display = 'none';
+                    return;
+                }
+                
+                drawMarketsAndCircles();
+                
+                document.getElementById('marketCount').textContent = selectedMarkets.length;
+                document.getElementById('listingCount').textContent = allListings.length;
+                document.getElementById('radiusDisplay').textContent = currentRadius;
+                document.getElementById('radiusUnitDisplay').textContent = currentUnit;
+                document.getElementById('infoBox').style.display = 'block';
+                
+                const revs = allListings.map(l => l.revenue).filter(r => r > 0);
+                revenueBuckets = computeBuckets(revs);
+                
+                renderMarkers();
+                renderLegend();
+                fitMapToBounds();
+                
+                hideLoading();
+                
+            } catch (error) {
+                console.error('❌ Fetch failed:', error);
+                hideLoading();
+                alert('Error loading properties: ' + error.message);
+            }
+        }
+
+        function drawMarketsAndCircles() {
+            const radiusKm = getRadiusInKm();
+            
+            selectedMarkets.forEach((market, idx) => {
+                const color = MARKET_COLORS[idx % MARKET_COLORS.length];
+                
+                const circle = L.circle([market.lat, market.lng], {
+                    radius: radiusKm * 1000,
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.1,
+                    weight: 2,
+                    dashArray: '5, 10'
+                }).addTo(map);
+                
+                radiusCircles.push(circle);
+                
+                const marker = L.circleMarker([market.lat, market.lng], {
+                    radius: 10,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 3,
+                    opacity: 1,
+                    fillOpacity: 1
+                }).addTo(map);
+                
+                marker.bindPopup(`
+                    <div style="padding: 10px;">
+                        <strong>${market.title}</strong><br>
+                        Market Center<br>
+                        ${currentRadius} ${currentUnit} radius
+                    </div>
+                `);
+                
+                marketCenterMarkers.push(marker);
+            });
+        }
+
+        function fitMapToBounds() {
+            const allPoints = [
+                ...selectedMarkets.map(m => [m.lat, m.lng]),
+                ...allListings.map(l => [l.latitude, l.longitude])
+            ];
+            
+            if (allPoints.length > 0) {
+                const bounds = L.latLngBounds(allPoints);
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        function normalizeListing(raw) {
+            return {
+                id: raw.id,
+                title: raw.title || 'Untitled Property',
+                url: raw.url,
+                image: raw.main_image_url,
+                ota: raw.ota,
+                bedrooms: raw.bedrooms,
+                bathrooms: raw.bathrooms,
+                beds: raw.beds,
+                maxGuests: raw.max_guests,
+                minStay: raw.min_stay,
+                propertyType: raw.property_type,
+                typeDetail: raw.type_detail,
+                latitude: raw.latitude,
+                longitude: raw.longitude,
+                city: raw.city,
+                state: raw.state,
+                neighborhood: raw.neighborhood,
+                postalCode: raw.postal_code,
+                distance: raw.distance,
+                revenue: raw.last_12_months_revenue,
+                adr: raw.last_12_months_adr,
+                occupancy: raw.last_12_months_guest_occupancy,
+                revpar: raw.last_12_months_revpar,
+                guestCheckins: raw.last_12_months_guest_checkins,
+                avgLengthOfStay: raw.last_12_months_avg_length_of_stay,
+                pool: raw.pool,
+                hotTub: raw.hot_tub,
+                waterfront: raw.water,
+                parking: raw.parking,
+                reviewCount: raw.review_count,
+                reviewOverall: raw.review_overall,
+                isInstantBook: raw.is_instant_book_enabled,
+                marketName: raw.marketName,
+                marketUuid: raw.marketUuid,
+                marketColor: raw.marketColor
+            };
+        }
+
+        function computeBuckets(values) {
+            if (values.length === 0) return [];
+            const sorted = [...values].sort((a,b) => a-b);
+            const size = Math.ceil(sorted.length / 5);
+            const buckets = [];
+            
+            for (let i = 0; i < 5; i++) {
+                const start = i * size;
+                const end = Math.min(start + size, sorted.length);
+                const vals = sorted.slice(start, end);
+                if (vals.length > 0) {
+                    buckets.push({
+                        min: vals[0],
+                        max: vals[vals.length-1],
+                        color: COLORS[i],
+                        label: `${fmt(vals[0])} - ${fmt(vals[vals.length-1])}`
+                    });
+                }
+            }
+            return buckets;
+        }
+
+        function getColor(rev) {
+            if (!rev || rev <= 0) return '#6b7280';
+            for (const b of revenueBuckets) {
+                if (rev >= b.min && rev <= b.max) return b.color;
+            }
+            return COLORS[4];
+        }
+
+        function renderMarkers() {
+            markersCluster.clearLayers();
+            
+            allListings.forEach(l => {
+                const color = getColor(l.revenue);
+                
+                const icon = L.divIcon({
+                    className: 'property-marker',
+                    html: `<div style="background:${color};width:16px;height:16px;border-radius:50%;border:2px solid ${l.marketColor};"></div>`,
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+                
+                const marker = L.marker([l.latitude, l.longitude], {icon});
+                
+                const distanceDisplay = currentUnit === 'mi' 
+                    ? (l.distance * KM_TO_MILES).toFixed(1) 
+                    : l.distance.toFixed(1);
+                
+                const tooltip = `
+                    <div><strong>${l.title}</strong></div>
+                    <div>🏢 Market: ${l.marketName}</div>
+                    <div>📍 ${l.city}, ${l.state}</div>
+                    <div>📏 ${distanceDisplay} ${currentUnit} from center</div>
+                    <div>💰 ${fmt(l.revenue)}</div>
+                `;
+                marker.bindTooltip(tooltip);
+                
+                const popup = createDetailedPopup(l);
+                marker.bindPopup(popup, { maxWidth: 400 });
+                
+                markersCluster.addLayer(marker);
+            });
+            
+            console.log(`✅ Rendered ${allListings.length} clustered markers`);
+        }
+
+        function createDetailedPopup(l) {
+            const distanceDisplay = currentUnit === 'mi' 
+                ? (l.distance * KM_TO_MILES).toFixed(1) 
+                : l.distance.toFixed(1);
+                
+            return `
+                <div>
+                    <div class="popup-title">${l.title}</div>
+                    ${l.image ? `<img src="${l.image}" class="popup-image" alt="${l.title}">` : ''}
+                    <div class="popup-stats">
+                        <div style="padding: 8px; background: ${l.marketColor}; color: white; border-radius: 6px; margin-bottom: 12px; font-weight: 600; text-align: center;">
+                            📍 ${l.marketName}
+                        </div>
+                        <div class="popup-stats-grid">
+                            <div class="stat-item"><span class="stat-label">📍 Location</span><span class="stat-value">${l.city}, ${l.state}</span></div>
+                            <div class="stat-item"><span class="stat-label">📏 Distance</span><span class="stat-value">${distanceDisplay} ${currentUnit}</span></div>
+                            <div class="stat-item"><span class="stat-label">🏠 Type</span><span class="stat-value">${l.propertyType || 'N/A'}</span></div>
+                            <div class="stat-item"><span class="stat-label">🛏️ Bedrooms</span><span class="stat-value">${l.bedrooms || '—'}</span></div>
+                            <div class="stat-item"><span class="stat-label">🚿 Bathrooms</span><span class="stat-value">${l.bathrooms || '—'}</span></div>
+                            <div class="stat-item"><span class="stat-label">👥 Max Guests</span><span class="stat-value">${l.maxGuests || '—'}</span></div>
+                            <div class="stat-item"><span class="stat-label">💰 Revenue (12mo)</span><span class="stat-value">${fmt(l.revenue)}</span></div>
+                            <div class="stat-item"><span class="stat-label">💵 ADR</span><span class="stat-value">${fmt(l.adr)}</span></div>
+                            <div class="stat-item"><span class="stat-label">📊 Occupancy</span><span class="stat-value">${l.occupancy ? Math.round(l.occupancy*100)+'%' : '—'}</span></div>
+                            <div class="stat-item"><span class="stat-label">📅 Avg Stay</span><span class="stat-value">${l.avgLengthOfStay ? l.avgLengthOfStay.toFixed(1)+' nights' : '—'}</span></div>
+                            <div class="stat-item"><span class="stat-label">🔒 Min Stay</span><span class="stat-value">${l.minStay ? l.minStay+' nights' : '—'}</span></div>
+                            <div class="stat-item"><span class="stat-label">✅ Check-ins</span><span class="stat-value">${l.guestCheckins || '—'}</span></div>
+                            <div class="stat-item"><span class="stat-label">⭐ Reviews</span><span class="stat-value">${l.reviewCount || 0} (${l.reviewOverall || '—'})</span></div>
+                            <div class="stat-item"><span class="stat-label">🏷️ Platform</span><span class="stat-value">${l.ota || 'N/A'}</span></div>
+                        </div>
+                        ${l.pool || l.hotTub || l.waterfront || l.parking ? `
+                            <div style="margin-top: 10px; padding: 8px; background: #f0f9ff; border-radius: 6px; font-size: 12px;">
+                                <strong>Amenities:</strong> 
+                                ${l.pool ? '🏊 Pool ' : ''}
+                                ${l.hotTub ? '🛁 Hot Tub ' : ''}
+                                ${l.waterfront ? '🌊 Waterfront ' : ''}
+                                ${l.parking ? '🅿️ Parking' : ''}
+                            </div>
+                        ` : ''}
+                        ${l.url ? `<a href="${l.url}" target="_blank" class="popup-link">View Full Listing →</a>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLegend() {
+            const leg = document.getElementById('legend');
+            const content = document.getElementById('legendContent');
+            
+            if (revenueBuckets.length === 0) {
+                leg.style.display = 'none';
+                return;
+            }
+            
+            content.innerHTML = '';
+            revenueBuckets.forEach(b => {
+                const div = document.createElement('div');
+                div.className = 'legend-item';
+                div.innerHTML = `
+                    <div class="legend-color" style="background:${b.color}"></div>
+                    <div style="font-size:13px">${b.label}</div>
+                `;
+                content.appendChild(div);
+            });
+            
+            leg.style.display = 'block';
+        }
+
+        function fmt(val) {
+            if (!val) return '—';
+            const n = Math.round(val);
+            if (n >= 1000000) return `$${(n/1000000).toFixed(1)}M`;
+            if (n >= 1000) return `$${Math.round(n/1000)}k`;
+            return `$${n}`;
+        }
+
+        function showLoading(msg) {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.style.display = 'flex';
+                const progress = document.getElementById('loadingProgress');
+                if (progress) progress.textContent = msg;
+            }
+        }
+
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.style.display = 'none';
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => {
+                console.log('📄 DOM ready, initializing...');
+                init();
+            });
+        } else {
+            console.log('📄 DOM already ready, initializing...');
+            init();
+        }
+
+    })();
+    </script>
+</body>
+</html>
